@@ -1,0 +1,23 @@
+-module(edge).
+-export([main/0, mk/1, f/1]).
+
+mk(Base) ->
+    fun(X) ->
+        fun(Y) -> Base + X + Y end
+    end.
+
+f(1) -> one;
+f(2) -> two.
+
+main() ->
+    F = mk(10),
+    G = F(20),
+    println(G(12)),
+
+    case 5 of
+        N when N > 10 -> println(big);
+        N when N > 0 -> println({positive, N});
+        _ -> println(other)
+    end,
+
+    println([f(1), f(2)]).

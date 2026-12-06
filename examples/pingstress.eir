@@ -1,0 +1,26 @@
+-module(pingstress).
+-export([main/0, ping/2]).
+
+main() ->
+    Self = self(),
+    P = spawn(fun() -> ping(Self, 0) end),
+    P ! {ping, 200000},
+    loop(P, 0).
+
+loop(P, 200000) ->
+    receive
+        done -> println(done)
+    end;
+loop(P, N) ->
+    receive
+        {pong, K} -> P ! {ping, K - 1}
+    end,
+    loop(P, N + 1).
+
+ping(Parent, Count) ->
+    receive
+        {ping, 0} -> Parent ! done;
+        {ping, K} ->
+            Parent ! {pong, K},
+            ping(Parent, Count + 1)
+    end.

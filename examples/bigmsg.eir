@@ -1,0 +1,21 @@
+-module(bigmsg).
+-export([main/0, build/2, receiver/1]).
+
+build(0, Acc) -> Acc;
+build(N, Acc) -> build(N - 1, [N | Acc]).
+
+receiver(Parent) ->
+    receive
+        L ->
+            garbage_collect(),
+            Parent ! length(L)
+    end.
+
+main() ->
+    Self = self(),
+    P = spawn(fun() -> receiver(Self) end),
+    L = build(100000, []),
+    P ! L,
+    receive
+        N -> println(N)
+    end.

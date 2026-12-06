@@ -1,0 +1,70 @@
+-module(features).
+-export([main/0, classify/1, sum/1, same/1, fact/1]).
+
+classify(N) when N < 0 -> negative;
+classify(0) -> zero;
+classify(N) -> positive.
+
+sum([]) -> 0;
+sum([H | T]) -> H + sum(T).
+
+same({X, X}) -> true;
+same(_) -> false.
+
+fact(0) -> 1;
+fact(N) -> N * fact(N - 1).
+
+main() ->
+    self() ! 1,
+    self() ! two,
+    self() ! {three, 3},
+    receive
+        {three, X} -> println({selective, X})
+    end,
+    receive
+        1 -> println(one)
+    end,
+    receive
+        two -> println(two)
+    end,
+
+    Y = 7,
+    self() ! {7, 8},
+    self() ! {7, 7},
+    receive
+        {X, X} -> println({same, X})
+    end,
+    receive
+        {Y, Z} -> println({outer, Z})
+    end,
+
+    self() ! {age, 17},
+    self() ! {age, 21},
+    receive
+        {age, A} when A >= 18 -> println({adult, A})
+    end,
+
+    case {7, 8} of
+        {Y, _} -> println({case_outer, Y})
+    end,
+
+    println([classify(-1), classify(0), classify(2)]),
+    println(sum([1, 2, 3, 4])),
+    println([same({1, 1}), same({1, 2})]),
+    println([same({1, 1.0}), 1 == 1.0]),
+
+    Add = fun(X, Y) -> X + Y end,
+    Base = 40,
+    AddBase = fun(X) -> Base + X end,
+    println(Add(20, 22)),
+    println(AddBase(2)),
+    println((fun fact/1)(5)),
+
+    {A, B} = {10, 20},
+    X = 5,
+    X = 5,
+    println(A + B + X),
+
+    println([1 + 2.5, 3 / 2, 7 div 2, 7 rem 2]),
+    println([true andalso false, true orelse false, not false]),
+    println("hi").

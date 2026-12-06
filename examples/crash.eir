@@ -1,0 +1,12 @@
+-module(crash).
+-export([main/0, boom/1]).
+
+main() ->
+    spawn(fun() -> boom(0) end),
+    self() ! alive,
+    receive
+        alive -> println(alive)
+    end.
+
+boom(N) ->
+    1 / N.

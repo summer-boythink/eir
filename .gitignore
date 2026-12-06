@@ -1,0 +1,20 @@
+# Build outputs
+/build/
+/build-*/
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.exe
+
+# Generated LLVM / Eir artifacts
+*.ll
+*.out
+*.bin
+compile_commands.json
+
+# Editor / OS noise
+.cache/
+.DS_Store
+*.swp

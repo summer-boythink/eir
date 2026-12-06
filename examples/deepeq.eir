@@ -1,0 +1,13 @@
+-module(deepeq).
+-export([main/0, build/2]).
+
+build(0, Acc) -> Acc;
+build(N, Acc) -> build(N - 1, [N | Acc]).
+
+main() ->
+    A = build(50000, []),
+    B = build(50000, []),
+    println(A == B),
+    garbage_collect(),
+    println(A == B),
+    println(A == [0]).

@@ -1,0 +1,18 @@
+-module(math).
+-export([add/2, fib/1, secret/0, make/1]).
+
+add(A, B) ->
+    A + B.
+
+make(X) ->
+    {X, [X, X]}.
+
+fib(0) -> 0;
+fib(1) -> 1;
+fib(N) -> fib(N - 1) + fib(N - 2).
+
+secret() ->
+    hidden.
+
+hidden() ->
+    should_not_be_callable.

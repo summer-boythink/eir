@@ -1,0 +1,9 @@
+-module(app).
+-export([main/0]).
+
+main() ->
+    println(math:add(20, 22)),
+    println(math:fib(10)),
+    M = math:make(7),
+    garbage_collect(),
+    println(M).

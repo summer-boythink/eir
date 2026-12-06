@@ -1,0 +1,44 @@
+-module(gc3).
+-export([main/0, make/1, reason/0]).
+
+make(X) ->
+    {X, [X, {X, [X]}]}.
+
+reason() ->
+    {big, [1, 2, 3, 4]}.
+
+main() ->
+    A = make(1),
+    garbage_collect(),
+
+    self() ! {copy, A},
+    garbage_collect(),
+    receive
+        {copy, B} ->
+            println(A == B),
+            garbage_collect(),
+            println(B)
+    end,
+
+    self() ! {outer, 9},
+    receive
+        {outer, X} ->
+            C = make(X),
+            garbage_collect(),
+            self() ! {inner, X, C},
+            garbage_collect(),
+            receive
+                {inner, X, D} ->
+                    println({same_outer, X, D})
+            end
+    end,
+
+    process_flag(trap_exit, true),
+    P = spawn_link(fun() -> exit(reason()) end),
+    receive
+        {'EXIT', P, R} ->
+            garbage_collect(),
+            println({exit_reason, R})
+    end,
+
+    println(done).

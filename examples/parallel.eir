@@ -1,0 +1,29 @@
+-module(parallel).
+-export([main/0, fib/1, work/1, wait/1]).
+
+fib(0) -> 0;
+fib(1) -> 1;
+fib(N) -> fib(N - 1) + fib(N - 2).
+
+work(Parent) ->
+    fib(30),
+    Parent ! done.
+
+wait(0) ->
+    println(done);
+wait(N) ->
+    receive
+        done -> wait(N - 1)
+    end.
+
+main() ->
+    Self = self(),
+    spawn(fun() -> work(Self) end),
+    spawn(fun() -> work(Self) end),
+    spawn(fun() -> work(Self) end),
+    spawn(fun() -> work(Self) end),
+    spawn(fun() -> work(Self) end),
+    spawn(fun() -> work(Self) end),
+    spawn(fun() -> work(Self) end),
+    spawn(fun() -> work(Self) end),
+    wait(8).

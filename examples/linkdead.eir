@@ -1,0 +1,13 @@
+-module(linkdead).
+-export([main/0]).
+
+main() ->
+    process_flag(trap_exit, true),
+    P = spawn_link(fun() -> ok end),
+    receive
+        {'EXIT', P, normal} -> ok
+    end,
+    link(P),
+    receive
+        {'EXIT', P, noproc} -> println(dead_link_handled)
+    end.

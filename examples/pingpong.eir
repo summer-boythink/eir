@@ -1,0 +1,15 @@
+-module(pingpong).
+-export([main/0, ping/1]).
+
+main() ->
+    Self = self(),
+    P = spawn(fun() -> ping(Self) end),
+    P ! {ping, 41},
+    receive
+        {pong, X} -> println({pong, X})
+    end.
+
+ping(Parent) ->
+    receive
+        {ping, X} -> Parent ! {pong, X + 1}
+    end.

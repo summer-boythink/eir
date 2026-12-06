@@ -1,0 +1,59 @@
+-module(gc).
+-export([main/0, loop/1, echo/1, gc_in_guard/1]).
+
+loop(0) -> ok;
+loop(N) ->
+    _ = {N, [N, N]},
+    loop(N - 1).
+
+echo(X) ->
+    garbage_collect(),
+    X.
+
+gc_in_guard(X) ->
+    garbage_collect(),
+    is_integer(X).
+
+main() ->
+    A = {1, [2, 3], "abc"},
+    F = fun() -> A end,
+    garbage_collect(),
+    println(A),
+    println(F()),
+
+    loop(100000),
+    garbage_collect(),
+    println(after_loop),
+
+    self() ! {mailbox, [4, 5, 6]},
+    garbage_collect(),
+    receive
+        {mailbox, M} ->
+            garbage_collect(),
+            println(M)
+    end,
+
+    self() ! hold,
+    receive
+        hold ->
+            garbage_collect(),
+            println(hold_ok)
+    end,
+
+    self() ! 7,
+    receive
+        N when gc_in_guard(N) ->
+            garbage_collect(),
+            println({guard, N})
+    end,
+
+    self() ! echo_me,
+    receive
+        echo_me ->
+            garbage_collect(),
+            self() ! {copied, [9, 10]},
+            garbage_collect(),
+            receive
+                {copied, C} -> println(C)
+            end
+    end.

@@ -1,0 +1,24 @@
+-module(supervision).
+-export([main/0, boom/0, normal_worker/0]).
+
+boom() ->
+    1 / 0.
+
+normal_worker() ->
+    ok.
+
+main() ->
+    Old = process_flag(trap_exit, true),
+    println({old_trap, Old}),
+
+    P = spawn_link(fun() -> boom() end),
+    receive
+        {'EXIT', P, Reason} -> println({caught, Reason})
+    end,
+
+    Q = spawn_link(fun() -> normal_worker() end),
+    receive
+        {'EXIT', Q, Normal} -> println({normal_exit, Normal})
+    end,
+
+    println(done).

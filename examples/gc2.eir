@@ -1,0 +1,36 @@
+-module(gc2).
+-export([main/0, make/1, capture/1]).
+
+make(X) ->
+    [X, {X, [X]}].
+
+capture(X) ->
+    fun() -> X end.
+
+main() ->
+    T = {make(1), garbage_collect(), make(2)},
+    println(T),
+
+    L = [make(3), garbage_collect(), make(4)],
+    println(L),
+
+    F = capture({closure, [5, 6]}),
+    garbage_collect(),
+    V = F(),
+    garbage_collect(),
+    println(V),
+
+    Self = self(),
+    P = spawn(fun() ->
+        R = capture([7, 8]),
+        garbage_collect(),
+        Self ! {closure, R()}
+    end),
+    garbage_collect(),
+    receive
+        {closure, Data} ->
+            garbage_collect(),
+            println(Data)
+    end,
+    _ = P,
+    println(done).

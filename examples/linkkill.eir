@@ -1,0 +1,18 @@
+-module(linkkill).
+-export([main/0, middle/0, boom/0]).
+
+boom() ->
+    1 / 0.
+
+middle() ->
+    spawn_link(fun() -> boom() end),
+    receive
+        never -> ok
+    end.
+
+main() ->
+    process_flag(trap_exit, true),
+    P = spawn_link(fun() -> middle() end),
+    receive
+        {'EXIT', P, Reason} -> println({propagated, Reason})
+    end.

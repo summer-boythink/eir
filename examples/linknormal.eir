@@ -1,0 +1,11 @@
+-module(linknormal).
+-export([main/0]).
+
+main() ->
+    Self = self(),
+    spawn_link(fun() -> Self ! child_done end),
+    receive
+        child_done -> ok
+    end,
+    garbage_collect(),
+    println(alive).

@@ -1,0 +1,7 @@
+-module(hello).
+-export([main/0]).
+
+main() ->
+    println(hello),
+    println({eir, 1 + 2}),
+    println([1, 2, 3]).

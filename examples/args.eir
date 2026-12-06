@@ -1,0 +1,6 @@
+-module(args).
+-export([main/1]).
+
+main(Args) ->
+    println(length(Args)),
+    println(Args).
