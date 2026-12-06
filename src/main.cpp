@@ -241,6 +241,7 @@ int linkExecutable(const std::string& objectPath, const std::string& outputPath,
   args.emplace_back(outputPath);
   args.emplace_back("-pthread");
   args.emplace_back("-lm");
+  args.emplace_back("-no-pie");
   args.emplace_back("-fno-use-linker-plugin");
   std::string error;
   int rc = llvm::sys::ExecuteAndWait(cxx, args, std::nullopt, {}, 0, 0,
