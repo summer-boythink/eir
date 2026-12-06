@@ -1,0 +1,116 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 0.2.0"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: build and publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install LLVM 18 and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm-18-dev cmake g++ make
+
+      - name: Determine version and tag
+        id: meta
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            tag="${GITHUB_REF_NAME}"
+            version="${tag#v}"
+          else
+            version="${INPUT_VERSION}"
+            tag="v${version}"
+          fi
+          if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "invalid version: ${version}" >&2
+            exit 1
+          fi
+          cmake_version="$(sed -n 's/^project(Eir VERSION \([0-9][0-9.]*\).*/\1/p' CMakeLists.txt)"
+          if [[ "${cmake_version}" != "${version}" ]]; then
+            echo "tag/input version ${version} != CMakeLists version ${cmake_version}" >&2
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Build, test and package binary
+        run: ./scripts/package.sh "${{ steps.meta.outputs.version }}"
+
+      - name: Create source archive
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          git archive --format=tar.gz \
+            --prefix="eir-${VERSION}/" \
+            -o "dist/eir-${VERSION}-src.tar.gz" HEAD
+
+      - name: Generate checksums
+        run: |
+          set -euo pipefail
+          rm -f dist/SHA256SUMS
+          (
+            cd dist
+            sha256sum eir-*.tar.gz > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: eir-release-${{ steps.meta.outputs.version }}
+          path: |
+            dist/eir-*.tar.gz
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub release
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/eir-*.tar.gz dist/SHA256SUMS --clobber
+          elif git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            gh release create "$TAG" \
+              dist/eir-*.tar.gz dist/SHA256SUMS \
+              --title "Eir ${VERSION}" \
+              --verify-tag \
+              --generate-notes
+          else
+            gh release create "$TAG" \
+              dist/eir-*.tar.gz dist/SHA256SUMS \
+              --title "Eir ${VERSION}" \
+              --target "${GITHUB_SHA}" \
+              --generate-notes
+          fi
+          gh release view "$TAG" --json tagName,url,assets \
+            --jq '{tag:.tagName,url:.url,assets:[.assets[].name]}'

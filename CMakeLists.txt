@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
-project(Eir LANGUAGES CXX)
+project(Eir VERSION 0.2.0 LANGUAGES CXX)
+
+include(GNUInstallDirs)
+set(CMAKE_INSTALL_DOCDIR "share/doc/eir")
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -54,16 +57,36 @@ target_include_directories(eir PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 # LLVM_SHARED_LIBS is "-lLLVM-18"; turn it into a link item.
 separate_arguments(LLVM_SHARED_LIBS_LIST NATIVE_COMMAND "${LLVM_SHARED_LIBS}")
 target_link_libraries(eir PRIVATE ${LLVM_SHARED_LIBS_LIST} Threads::Threads)
-target_link_options(eir PRIVATE "-Wl,-rpath,${LLVM_LIBRARY_DIR}")
+
+# Build-tree and installed-tree RPATH. The compiler needs libLLVM-18.so;
+# distributions install it under LLVM_LIBRARY_DIR. The relative entry is
+# reserved for future bundled LLVM builds.
+set_target_properties(eir PROPERTIES
+  BUILD_RPATH "${LLVM_LIBRARY_DIR}"
+  INSTALL_RPATH "${LLVM_LIBRARY_DIR};$ORIGIN/../lib"
+)
 
 add_dependencies(eir eirrt)
 
 # Paths baked into the compiler so `eir build` can link without flags.
+# Installed builds additionally probe ../<libdir>/libeirrt.a relative to the
+# executable, so a release tarball is relocatable.
 target_compile_definitions(eir PRIVATE
   EIR_RUNTIME_LIB="$<TARGET_FILE:eirrt>"
+  EIR_INSTALL_LIBDIR="${CMAKE_INSTALL_LIBDIR}"
   EIR_CXX="${CMAKE_CXX_COMPILER}"
+  EIR_VERSION="${PROJECT_VERSION}"
   EIR_LLVM_VERSION="${LLVM_PACKAGE_VERSION}"
 )
+
+install(TARGETS eir RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS eirrt ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(FILES runtime/eir_hotswap.h
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/eir)
+install(FILES README.md CHANGELOG.md docs/design.md docs/INSTALL.md docs/RELEASING.md
+        DESTINATION ${CMAKE_INSTALL_DOCDIR})
+install(DIRECTORY examples/
+        DESTINATION ${CMAKE_INSTALL_DOCDIR}/examples)
 
 enable_testing()
 add_executable(eir_hotswap_test tests/hotswap_test.cpp)

@@ -31,8 +31,14 @@
 #ifndef EIR_RUNTIME_LIB
 #define EIR_RUNTIME_LIB "libeirrt.a"
 #endif
+#ifndef EIR_INSTALL_LIBDIR
+#define EIR_INSTALL_LIBDIR "lib"
+#endif
 #ifndef EIR_CXX
-#define EIR_CXX "g++"
+#define EIR_CXX "c++"
+#endif
+#ifndef EIR_VERSION
+#define EIR_VERSION "0.2.0"
 #endif
 #ifndef EIR_LLVM_VERSION
 #define EIR_LLVM_VERSION "unknown"
@@ -73,7 +79,8 @@ Options parseOptions(int argc, char** argv) {
   if (argc < 2) usage(1);
   options.command = argv[1];
   if (options.command == "--version" || options.command == "version") {
-    llvm::outs() << "eir 0.2 (LLVM " << EIR_LLVM_VERSION << ")\n";
+    llvm::outs() << "eir " << EIR_VERSION << " (LLVM " << EIR_LLVM_VERSION
+                 << ")\n";
     std::exit(0);
   }
   if (options.command != "build" && options.command != "run" &&
@@ -115,6 +122,53 @@ std::string defaultOutput(const std::string& input, const char* suffix) {
   size_t dot = base.find_last_of('.');
   if (dot != std::string::npos) base = base.substr(0, dot);
   return base + suffix;
+}
+
+std::string executableDirectory() {
+  char buffer[4096];
+  ssize_t length = readlink("/proc/self/exe", buffer, sizeof(buffer) - 1);
+  if (length <= 0) return {};
+  buffer[length] = '\0';
+  std::string path(buffer);
+  size_t slash = path.find_last_of('/');
+  return slash == std::string::npos ? std::string(".") : path.substr(0, slash);
+}
+
+std::string resolveRuntimeLibrary() {
+  if (const char* env = std::getenv("EIR_RUNTIME_LIB")) {
+    if (*env) return env;
+  }
+
+  std::vector<std::string> candidates;
+  std::string dir = executableDirectory();
+  if (!dir.empty()) {
+    candidates.push_back(dir + "/libeirrt.a");
+    candidates.push_back(dir + "/../" EIR_INSTALL_LIBDIR "/libeirrt.a");
+    candidates.push_back(dir + "/../lib/libeirrt.a");
+    candidates.push_back(dir + "/../lib64/libeirrt.a");
+  }
+  candidates.emplace_back(EIR_RUNTIME_LIB);
+
+  for (const auto& candidate : candidates) {
+    if (llvm::sys::fs::exists(candidate)) return candidate;
+  }
+
+  std::string message = "cannot locate libeirrt.a; set EIR_RUNTIME_LIB";
+  for (const auto& candidate : candidates) message += "\n  tried: " + candidate;
+  throw EirError(message, 0, 0);
+}
+
+std::string resolveCxx() {
+  if (const char* env = std::getenv("EIR_CXX")) {
+    if (*env) return env;
+  }
+  if (llvm::sys::fs::exists(EIR_CXX)) return EIR_CXX;
+
+  for (const char* name : {"c++", "g++", "clang++"}) {
+    auto found = llvm::sys::findProgramByName(name);
+    if (found) return *found;
+  }
+  throw EirError("cannot locate a C++ compiler; set EIR_CXX", 0, 0);
 }
 
 std::unique_ptr<llvm::TargetMachine> createTargetMachine(
@@ -176,18 +230,20 @@ void emitObject(llvm::Module& module, llvm::TargetMachine& machine,
   output.close();
 }
 
-int linkExecutable(const std::string& objectPath, const std::string& outputPath) {
+int linkExecutable(const std::string& objectPath, const std::string& outputPath,
+                   const std::string& runtimeLibrary,
+                   const std::string& cxx) {
   std::vector<llvm::StringRef> args;
-  args.emplace_back(EIR_CXX);
+  args.emplace_back(cxx);
   args.emplace_back(objectPath);
-  args.emplace_back(EIR_RUNTIME_LIB);
+  args.emplace_back(runtimeLibrary);
   args.emplace_back("-o");
   args.emplace_back(outputPath);
   args.emplace_back("-pthread");
   args.emplace_back("-lm");
   args.emplace_back("-fno-use-linker-plugin");
   std::string error;
-  int rc = llvm::sys::ExecuteAndWait(EIR_CXX, args, std::nullopt, {}, 0, 0,
+  int rc = llvm::sys::ExecuteAndWait(cxx, args, std::nullopt, {}, 0, 0,
                                      &error);
   if (rc != 0) {
     llvm::errs() << "eir: linker failed";
@@ -263,6 +319,9 @@ int compileAndRun(const Options& options) {
   auto machine = createTargetMachine(*module);
   optimizeModule(*module, *machine);
 
+  std::string runtimeLibrary = resolveRuntimeLibrary();
+  std::string cxx = resolveCxx();
+
   if (output.empty()) {
     output = (options.command == "run")
                  ? "/tmp/eir_run_" + std::to_string(::getpid()) + ".bin"
@@ -278,7 +337,7 @@ int compileAndRun(const Options& options) {
     throw;
   }
 
-  int rc = linkExecutable(objectPath, output);
+  int rc = linkExecutable(objectPath, output, runtimeLibrary, cxx);
   llvm::sys::fs::remove(objectPath);
   if (rc != 0) {
     llvm::sys::fs::remove(output);

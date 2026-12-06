@@ -496,8 +496,17 @@ GC 的成本主要落在**有堆分配/阻塞接收**的函数上；纯数值函
 eir/
 ├── CMakeLists.txt
 ├── README.md
+├── CHANGELOG.md
+├── .github/
+│   └── workflows/
+│       ├── ci.yml
+│       └── release.yml
+├── scripts/
+│   └── package.sh
 ├── docs/
-│   └── design.md              # 更深的设计说明
+│   ├── design.md
+│   ├── INSTALL.md
+│   └── RELEASING.md
 ├── src/
 │   ├── ast.h
 │   ├── lexer.{h,cpp}
@@ -557,7 +566,35 @@ eir/
 
 ---
 
-## 9. 参考与致谢
+## 9. CI 与发布
+
+- **CI**：`.github/workflows/ci.yml`
+  - push `main` / PR 自动运行
+  - Release + Debug 构建
+  - `ctest` + 完整语言测试（1/8 调度器）
+  - 安装前缀 smoke test
+  - 打包 smoke test + SHA-256 校验
+- **Release**：`.github/workflows/release.yml`
+  - 推送 `vX.Y.Z` tag 自动发布
+  - 也支持手动 workflow dispatch
+  - 产物：
+    - `eir-<version>-linux-<arch>.tar.gz`（编译器 + `libeirrt.a` + 头文件 + 文档/示例）
+    - `eir-<version>-src.tar.gz`
+    - `SHA256SUMS`
+  - 版本号与 `CMakeLists.txt` 的 `project(Eir VERSION ...)` 强校验
+- **本地打包**：
+
+```bash
+./scripts/package.sh 0.2.0
+# dist/eir-0.2.0-linux-<arch>.tar.gz
+# dist/SHA256SUMS
+```
+
+安装/发布流程见 `docs/INSTALL.md` 和 `docs/RELEASING.md`。
+
+---
+
+## 10. 参考与致谢
 
 - Joe Armstrong, *Programming Erlang*
 - BEAM VM 的进程/调度/receive 设计
